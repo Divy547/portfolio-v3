@@ -1,0 +1,1008 @@
+{
+ "version": 1,
+ "projects": [
+  {
+   "slug": "eventforge",
+   "repo": "Divy547/EventForge",
+   "title": "EventForge",
+   "oneLiner": "Delivers webhooks, and keeps trying until they arrive.",
+   "flagship": true,
+   "links": {
+    "live": "https://40-81-24-8.sslip.io/dashboard/",
+    "repo": "https://github.com/Divy547/EventForge"
+   },
+   "media": [],
+   "selfReportedStack": null,
+   "caseStudy": {
+    "interface": {
+     "summary": "An application sends one event to the API, and EventForge delivers it to every subscribed endpoint. Deliveries are signed with HMAC-SHA256, retried with backoff, parked in a dead-letter state when they keep failing, and replayable from a dashboard. The live sandbox gives anyone a one-hour key to watch an event succeed, retry, dead-letter and replay.",
+     "audience": "Developers whose apps need to send webhooks without building signing, retries and replay themselves."
+    },
+    "logic": {
+     "architecture": {
+      "nodes": [
+       {
+        "id": "app",
+        "label": "Your app",
+        "layer": 0
+       },
+       {
+        "id": "dashboard",
+        "label": "React dashboard",
+        "layer": 0
+       },
+       {
+        "id": "api",
+        "label": "NestJS API",
+        "layer": 1
+       },
+       {
+        "id": "pg",
+        "label": "PostgreSQL: events + outbox",
+        "layer": 2
+       },
+       {
+        "id": "worker",
+        "label": "Worker: outbox poller",
+        "layer": 3
+       },
+       {
+        "id": "queue",
+        "label": "BullMQ on Redis",
+        "layer": 3
+       },
+       {
+        "id": "dispatcher",
+        "label": "HTTP dispatcher",
+        "layer": 4
+       },
+       {
+        "id": "receiver",
+        "label": "Subscriber endpoint",
+        "layer": 5
+       }
+      ],
+      "edges": [
+       {
+        "from": "app",
+        "to": "api",
+        "label": "POST /v1/events"
+       },
+       {
+        "from": "dashboard",
+        "to": "api",
+        "label": "X-API-Key"
+       },
+       {
+        "from": "api",
+        "to": "pg",
+        "label": "event + outbox row, one transaction"
+       },
+       {
+        "from": "worker",
+        "to": "pg",
+        "label": "claim with FOR UPDATE SKIP LOCKED"
+       },
+       {
+        "from": "worker",
+        "to": "queue",
+        "label": "one job per subscription"
+       },
+       {
+        "from": "queue",
+        "to": "dispatcher",
+        "label": "delivery job"
+       },
+       {
+        "from": "dispatcher",
+        "to": "receiver",
+        "label": "signed HTTPS POST"
+       }
+      ]
+     },
+     "decisions": [
+      {
+       "decision": "Write the event and an outbox row in one PostgreSQL transaction, and let a worker publish it afterwards.",
+       "alternatives": [
+        "Publish to the queue straight from the request handler"
+       ],
+       "why": "Publishing from the handler is a dual write: a crash between the two writes loses the event or sends a phantom. With the outbox, an accepted event is always durable, and the API keeps accepting events while the worker is down.",
+       "cost": "Delivery starts at the next poll, about one second after the event is accepted.",
+       "source": "repo"
+      },
+      {
+       "decision": "Enforce idempotency keys in the database with INSERT ... ON CONFLICT (project_id, idempotency_key) DO NOTHING.",
+       "alternatives": [
+        "Look the key up first, then insert"
+       ],
+       "why": "Concurrent retries of the same request cannot create two events, and there is no check-then-insert race to get wrong. The losing request gets the existing event back with a 202.",
+       "cost": "The rule lives in a unique index, so keys are scoped per project and the duplicate path needs its own reads inside the transaction.",
+       "source": "repo"
+      },
+      {
+       "decision": "Promise at-least-once delivery, not exactly-once.",
+       "alternatives": [
+        "Claim exactly-once delivery"
+       ],
+       "why": "A worker can send a webhook and die before recording the result. Exactly-once over HTTP is not achievable, so the contract is: retry until the receiver returns a 2xx or the delivery is dead-lettered.",
+       "cost": "A webhook can arrive more than once, so receivers deduplicate on the event or delivery ID. The SDK ships a helper for it.",
+       "source": "repo"
+      },
+      {
+       "decision": "Retry with full jitter: a random delay between 0 and min(24 h, 1 s x 2^(attempt - 1)), or the Retry-After header when the endpoint sends one.",
+       "alternatives": [
+        "Fixed exponential delays"
+       ],
+       "why": "Retries from many failed deliveries do not arrive at the receiver in lockstep. Only 5xx, 429, timeouts and connection errors are retried; other 4xx go straight to the dead-letter state.",
+       "cost": "With the default 5 attempts the whole retry budget is about 15 seconds, so an endpoint that is down for minutes ends in the dead-letter state and needs a replay.",
+       "source": "repo"
+      }
+     ]
+    },
+    "memory": {
+     "dataModel": "PostgreSQL, through Drizzle, holds projects, API keys, events, outbox records, subscriptions, deliveries and every delivery attempt. Events are unique on (project_id, idempotency_key). Redis holds the BullMQ delivery jobs.",
+     "stateFlow": "An outbox record goes from PENDING to PROCESSING when a worker claims it, and fans out into one delivery per matching subscription. A delivery is IN_FLIGHT while a worker owns it, then COMPLETED on a 2xx, scheduled for a retry, or DEAD_LETTER. A recovery job every 30 seconds finds IN_FLIGHT deliveries past their 60 second lease, records a WORKER_CRASHED attempt and makes them eligible again.",
+     "source": "repo"
+    },
+    "metal": {
+     "infra": "The API and the worker are separate Docker images. CI publishes them to GHCR and deploys over SSH to one Azure for Students VM with 1 GiB of RAM, behind Caddy with automatic HTTPS. Prometheus metrics and structured JSON logs with secret redaction.",
+     "performance": "Load testing showed the poller claimed one batch of 50 per one-second tick, so a backlog drained at about 50 events per second. I turned the timer into a drain loop that keeps claiming while batches come back full, up to 20 batches per tick. A 50-event burst queued behind 300 earlier events went from 5.4 to 5.8 seconds down to 0.8 seconds.",
+     "source": "repo",
+     "hardestBug": {
+      "symptom": "Two crash-recovery passes running at once both picked up the same abandoned deliveries and each wrote a WORKER_CRASHED attempt. Worse, a delivery that completed between the select and the update was set back to FAILED, which would have re-sent a webhook that had already succeeded.",
+      "rootCause": "The recovery query selected abandoned rows without a lock, then updated each one by id with no status guard.",
+      "fix": "Each row is now re-selected inside its own transaction with FOR UPDATE SKIP LOCKED and the same still-IN_FLIGHT-and-past-the-lease condition, and skipped if that returns nothing. Two integration tests reproduce both failures and fail on the old code.",
+      "source": "repo"
+     }
+    },
+    "core": {
+     "outcomes": [
+      {
+       "claim": "Event ingestion, 20 concurrent clients",
+       "value": "441 to 544 req/s, p99 96 to 181 ms",
+       "source": "measured",
+       "evidence": "pnpm load-test, seven local runs on an i5-12450HX laptop with the API, worker, PostgreSQL and Redis on one machine (README, Performance). Local numbers, not the demo VM."
+      },
+      {
+       "claim": "50 parallel requests with the same idempotency key",
+       "value": "50 of 50 accepted, 0 constraint violations",
+       "source": "measured",
+       "evidence": "pnpm load-test, same local setup (README, Performance)."
+      },
+      {
+       "claim": "50-event burst behind a 300-event backlog",
+       "value": "5.4 to 5.8 s before the drain loop, 0.8 s after",
+       "source": "measured",
+       "evidence": "Local runs recorded in commit e0f9600 and docs/architecture.md."
+      },
+      {
+       "claim": "Tests",
+       "value": "208 unit and 93 integration tests against real PostgreSQL and Redis, run in CI",
+       "source": "repo",
+       "evidence": "README and apps/*/test"
+      }
+     ],
+     "retrospective": "Fan-out is the ceiling now. One worker turns outbox rows into deliveries one at a time, at about 6 to 7 ms each, so a long burst still builds a backlog. Nothing is lost, and more workers or a larger batch raise the limit, because the claim query already lets several workers share the outbox."
+    },
+    "code": [
+     {
+      "path": "packages/database/src/transactions/outbox.ts",
+      "commit": "831500daeecdecc0030876d2aea0d2de31399d67",
+      "lang": "typescript",
+      "startLine": 136,
+      "endLine": 164,
+      "snippet": "  const result = await db.execute<OutboxRecord>(sql`\n    WITH candidates AS (\n      SELECT id\n      FROM ${outboxRecords}\n      WHERE ${outboxRecords.status} = 'PENDING'\n         OR (\n           ${outboxRecords.status} = 'PROCESSING'\n           AND ${outboxRecords.claimedAt} < NOW() - (${timeoutMinutes} * INTERVAL '1 minute')\n         )\n         OR (\n           ${outboxRecords.status} = 'FAILED'\n           AND ${outboxRecords.attempts} < ${maxAttempts}\n           AND ${outboxRecords.updatedAt} < NOW() - (${timeoutMinutes} * INTERVAL '1 minute')\n         )\n      ORDER BY ${outboxRecords.createdAt} ASC\n      LIMIT ${batchSize}\n      FOR UPDATE SKIP LOCKED\n    )\n    UPDATE ${outboxRecords}\n    SET\n      status = 'PROCESSING',\n      claimed_by = ${options.claimedBy},\n      claimed_at = NOW(),\n      attempts = ${outboxRecords.attempts} + 1,\n      updated_at = NOW()\n    FROM candidates\n    WHERE ${outboxRecords.id} = candidates.id\n    RETURNING ${outboxRecords}.*;\n  `);",
+      "why": "One statement claims a batch. SKIP LOCKED lets several workers share the outbox without blocking each other or claiming the same row, and stale PROCESSING rows are reclaimed after the timeout."
+     },
+     {
+      "path": "apps/worker/src/outbox/outbox-poller.service.ts",
+      "commit": "831500daeecdecc0030876d2aea0d2de31399d67",
+      "lang": "typescript",
+      "startLine": 75,
+      "endLine": 95,
+      "snippet": "  async drain(): Promise<number> {\n    if (this.isDraining || this.isShuttingDown) {\n      return 0;\n    }\n\n    this.isDraining = true;\n    let total = 0;\n\n    try {\n      for (let batch = 0; batch < OutboxPollerService.MAX_BATCHES_PER_TICK; batch++) {\n        const claimed = await this.pollOnce();\n        total += claimed;\n        if (claimed < this.configService.outboxBatchSize || this.isShuttingDown) {\n          break;\n        }\n      }\n      return total;\n    } finally {\n      this.isDraining = false;\n    }\n  }",
+      "why": "The fix that took a queued burst from 5.4 seconds to 0.8: keep claiming while batches come back full, bounded at 20 per tick so a deep backlog cannot hold the loop forever."
+     },
+     {
+      "path": "packages/common/src/utils.ts",
+      "commit": "831500daeecdecc0030876d2aea0d2de31399d67",
+      "lang": "typescript",
+      "startLine": 9,
+      "endLine": 24,
+      "snippet": "export function calculateExponentialBackoff(\n  attempt: number,\n  baseDelayMs = 1000,\n  maxDelayMs = 86_400_000,\n  jitter = true,\n): number {\n  const normalizedAttempt = Math.max(1, attempt);\n  const exponential = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, normalizedAttempt - 1));\n\n  if (!jitter) {\n    return exponential;\n  }\n\n  // Full jitter: uniformly distributed between 0 and exponential ceiling\n  return Math.floor(Math.random() * exponential);\n}",
+      "why": "Full jitter: each retry waits a random time below the exponential ceiling, so failures do not retry in lockstep."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "api-sentinel",
+   "repo": "Divy547/ApiSentinel",
+   "title": "API Sentinel",
+   "oneLiner": "Watches APIs, and opens an incident when one keeps failing.",
+   "flagship": true,
+   "links": {
+    "live": "https://api-sentinel547.vercel.app",
+    "repo": "https://github.com/Divy547/ApiSentinel"
+   },
+   "media": [],
+   "selfReportedStack": null,
+   "caseStudy": {
+    "interface": {
+     "summary": "API Sentinel calls each API on a schedule, checks the answer, opens an incident when it keeps failing, and tells you by email, Discord, Slack or webhook. You decide what a good answer is: the status, a time limit, some text in the body, or a value in the JSON. The live demo needs no account and watches sample APIs, one of which breaks on purpose.",
+     "audience": "Developers who want to know their API is down before their users tell them."
+    },
+    "logic": {
+     "architecture": {
+      "nodes": [
+       {
+        "id": "browser",
+        "label": "Browser",
+        "layer": 0
+       },
+       {
+        "id": "web",
+        "label": "Next.js site",
+        "layer": 1
+       },
+       {
+        "id": "api",
+        "label": "Express API",
+        "layer": 2
+       },
+       {
+        "id": "mongo",
+        "label": "MongoDB: all data",
+        "layer": 3
+       },
+       {
+        "id": "redis",
+        "label": "Redis: queue, live events",
+        "layer": 3
+       },
+       {
+        "id": "worker",
+        "label": "Check worker",
+        "layer": 4
+       },
+       {
+        "id": "target",
+        "label": "Your APIs",
+        "layer": 5
+       },
+       {
+        "id": "channels",
+        "label": "Email, Discord, Slack",
+        "layer": 5
+       }
+      ],
+      "edges": [
+       {
+        "from": "browser",
+        "to": "web",
+        "label": "pages and /api"
+       },
+       {
+        "from": "web",
+        "to": "api",
+        "label": "forwards /api"
+       },
+       {
+        "from": "api",
+        "to": "mongo",
+        "label": "reads and writes"
+       },
+       {
+        "from": "api",
+        "to": "redis",
+        "label": "schedules"
+       },
+       {
+        "from": "redis",
+        "to": "worker",
+        "label": "due checks"
+       },
+       {
+        "from": "worker",
+        "to": "mongo",
+        "label": "results, incidents"
+       },
+       {
+        "from": "worker",
+        "to": "target",
+        "label": "calls"
+       },
+       {
+        "from": "worker",
+        "to": "channels",
+        "label": "alerts"
+       }
+      ]
+     },
+     "decisions": [
+      {
+       "decision": "MongoDB is the only source of truth, and Redis may lose everything.",
+       "alternatives": [
+        "Treat the queue in Redis as the record of what is scheduled"
+       ],
+       "why": "The free Redis plan I host on forgets its data on every restart. The worker rebuilds every schedule and every unsent alert from MongoDB, at startup and again every few minutes.",
+       "cost": "After a restart, checks pause until the worker has rebuilt the schedules.",
+       "source": "repo"
+      },
+      {
+       "decision": "Work incidents out from the stored results, never from a counter in memory.",
+       "alternatives": [
+        "Count failures in the worker as they happen"
+       ],
+       "why": "A restart, a repeated job or a second worker looks at the same results and reaches the same answer.",
+       "cost": "Every check costs extra database reads to look at the last few results again.",
+       "source": "repo"
+      },
+      {
+       "decision": "Use unique indexes instead of locks.",
+       "alternatives": [
+        "Take a lock in Redis around each check"
+       ],
+       "why": "One check per time slot, one open incident per API and one alert per channel can each exist only once. The database refuses the second one, even if a worker dies halfway.",
+       "cost": "Losing the race shows up as a duplicate key error, so the code has to expect that error and treat it as normal.",
+       "source": "repo"
+      },
+      {
+       "decision": "Recompute hourly totals instead of adding to them.",
+       "alternatives": [
+        "Increase a counter after each check"
+       ],
+       "why": "Running the job twice gives the same numbers, so a retry can never count a check twice.",
+       "cost": "The job reads the raw results of the hour again each time it runs.",
+       "source": "repo"
+      }
+     ]
+    },
+    "memory": {
+     "dataModel": "MongoDB holds the monitors, one log per check, incidents with their timeline, alert deliveries and hourly totals. Each log is unique on the monitor and its scheduled time. Raw logs are deleted after 7 days, because the charts read only the hourly totals.",
+     "stateFlow": "A repeating job fires for each API. The worker makes the call, stores the result, then reads the last few results. If they all failed and nothing is open, it opens an incident and creates one alert per channel. When enough good checks follow, it closes the incident. A sweeper runs every minute and creates any alert that is missing.",
+     "source": "repo"
+    },
+    "metal": {
+     "infra": "The Next.js site runs on Vercel and the Express API and check worker run on Render, as one process or two. GitHub Actions runs the type checks, lint and all tests on every push.",
+     "performance": "I have not load tested it. Each response body is read up to 256 KB and then dropped, so one large answer cannot fill the worker’s memory.",
+     "source": "repo",
+     "hardestBug": {
+      "symptom": "A review of the code showed that a monitored address could send the checker to places it must never reach, such as a private network address.",
+      "rootCause": "The guard looked only at the first address, and only for localhost. The HTTP client then followed redirects by itself, so nothing looked at where they led.",
+      "fix": "The checker now follows redirects by hand and puts every hop through the guard, which resolves the name and refuses private ranges. The connection itself uses the same guarded lookup, so a DNS answer that changes in between cannot get past it.",
+      "source": "repo"
+     }
+    },
+    "core": {
+     "outcomes": [
+      {
+       "claim": "Backend tests",
+       "value": "696, against a real MongoDB and Redis",
+       "source": "repo",
+       "evidence": "README, Tests. Run in GitHub Actions on every push."
+      },
+      {
+       "claim": "Browser tests",
+       "value": "16, from sign-up to recovery",
+       "source": "repo",
+       "evidence": "README, Tests. They add an API, break it, get the alert and see it recover."
+      },
+      {
+       "claim": "Try it",
+       "value": "Open the demo, no account needed",
+       "source": "repo",
+       "evidence": "README. Choose “Look around the demo”."
+      }
+     ],
+     "retrospective": "Alerts are delivered at least once, so a crash at the wrong moment can send the same alert twice. I chose that over the opposite risk, an alert that never arrives."
+    },
+    "code": [
+     {
+      "path": "backend/src/services/incident.service.ts",
+      "commit": "bce8826fa5bdadb061fdee26fba74f28c34882c7",
+      "lang": "typescript",
+      "startLine": 50,
+      "endLine": 67,
+      "snippet": "export async function evaluateIncident(config: IncidentConfig): Promise<IncidentChange> {\n  const failuresToOpen = config.failuresToOpen || DEFAULT_FAILURES_TO_OPEN;\n  const successesToClose = config.successesToClose || DEFAULT_SUCCESSES_TO_CLOSE;\n\n  const open = await IncidentModel.findOne({ apiConfigId: config._id, status: 'open' });\n  const needed = open ? successesToClose : failuresToOpen;\n\n  const recent = await ApiMonitorLogModel.find({ apiConfigId: config._id })\n    .sort({ checkedAt: -1, _id: -1 })\n    .limit(needed)\n    .lean();\n  if (recent.length < needed) return { action: 'none' };\n\n  if (!open) {\n    if (recent.some((log) => log.isUp)) return { action: 'none' };\n    return openIncident(config);\n  }\n  if (recent.some((log) => !log.isUp)) return { action: 'none' };",
+      "why": "The decision to open or close an incident comes from the stored logs alone. Call it twice and it gives the same answer."
+     },
+     {
+      "path": "backend/src/services/incident.service.ts",
+      "commit": "bce8826fa5bdadb061fdee26fba74f28c34882c7",
+      "lang": "typescript",
+      "startLine": 115,
+      "endLine": 137,
+      "snippet": "  try {\n    const incident = await IncidentModel.create({\n      userId: config.userId,\n      apiConfigId: config._id,\n      status: 'open',\n      startedAt: first.checkedAt,\n      openedAt: now,\n      cause,\n      events: [\n        { type: 'first_failure', at: first.checkedAt, message: cause },\n        {\n          type: 'opened',\n          at: now,\n          message: openedMessage(threshold),\n        },\n      ],\n    });\n    return { action: 'opened', incidentId: String(incident._id) };\n  } catch (err: any) {\n    // The unique index on open incidents: another worker opened it between our read and write.\n    if (err?.code === 11000) return { action: 'none' };\n    throw err;\n  }",
+      "why": "Two workers can both decide to open an incident. The unique index lets one through, and the other treats the refusal as normal."
+     },
+     {
+      "path": "backend/src/queue/monitorQueue.ts",
+      "commit": "bce8826fa5bdadb061fdee26fba74f28c34882c7",
+      "lang": "typescript",
+      "startLine": 27,
+      "endLine": 31,
+      "snippet": "/** The slot a repeating job was scheduled for, taken from its id: repeat:<scheduler>:<millis>. */\nexport function slotFromJobId(jobId: string | undefined): Date | undefined {\n  const millis = Number(jobId?.split(':').at(-1));\n  return Number.isFinite(millis) && millis > 0 ? new Date(millis) : undefined;\n}",
+      "why": "A job carries the time it was scheduled for. That time is part of the unique key, so a retry cannot record the same check twice."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "ironveil",
+   "repo": "Divy547/ironveil",
+   "title": "ironveil",
+   "oneLiner": "One command makes a complete NestJS backend.",
+   "flagship": true,
+   "links": {
+    "live": "https://www.npmjs.com/package/ironveil",
+    "repo": "https://github.com/Divy547/ironveil"
+   },
+   "media": [],
+   "selfReportedStack": null,
+   "caseStudy": {
+    "interface": {
+     "summary": "One command generates a complete NestJS app with Prisma and PostgreSQL, validated config, health checks, structured logging, security defaults and a consistent error shape. JWT auth, Redis, BullMQ, Swagger, Docker and GitHub Actions CI are options. The npm package has the create command today. The repo also has commands that add features to an existing project, and an MCP server so an AI agent can call ironveil directly. Those come with the next release.",
+     "audience": "NestJS developers, and the AI coding agents they work with, who want a new backend to start with the basics already done and tested."
+    },
+    "logic": {
+     "architecture": {
+      "nodes": [
+       {
+        "id": "cli",
+        "label": "CLI: commander + prompts",
+        "layer": 0
+       },
+       {
+        "id": "config",
+        "label": "Config resolver",
+        "layer": 1
+       },
+       {
+        "id": "plan",
+        "label": "Generation plan + registry",
+        "layer": 2
+       },
+       {
+        "id": "add",
+        "label": "add: three-way merge",
+        "layer": 2
+       },
+       {
+        "id": "gens",
+        "label": "Feature generators",
+        "layer": 3
+       },
+       {
+        "id": "staging",
+        "label": "Staging directory",
+        "layer": 4
+       },
+       {
+        "id": "validator",
+        "label": "Package validator",
+        "layer": 4
+       },
+       {
+        "id": "dest",
+        "label": "Your project + ironveil.json",
+        "layer": 5
+       },
+       {
+        "id": "mcp",
+        "label": "MCP server for agents",
+        "layer": 0
+       }
+      ],
+      "edges": [
+       {
+        "from": "cli",
+        "to": "config",
+        "label": "flags and prompts"
+       },
+       {
+        "from": "config",
+        "to": "plan",
+        "label": "resolved features"
+       },
+       {
+        "from": "plan",
+        "to": "gens",
+        "label": "ordered generators"
+       },
+       {
+        "from": "gens",
+        "to": "staging",
+        "label": "rendered templates"
+       },
+       {
+        "from": "staging",
+        "to": "validator",
+        "label": "package.json check"
+       },
+       {
+        "from": "validator",
+        "to": "dest",
+        "label": "one move on success"
+       },
+       {
+        "from": "cli",
+        "to": "add",
+        "label": "add <feature>"
+       },
+       {
+        "from": "add",
+        "to": "dest",
+        "label": "merged change set"
+       },
+       {
+        "from": "mcp",
+        "to": "config",
+        "label": "create_project"
+       },
+       {
+        "from": "mcp",
+        "to": "add"
+       }
+      ]
+     },
+     "decisions": [
+      {
+       "decision": "Generate into a hidden folder next to the target, and move it into place only after the package is validated.",
+       "alternatives": [
+        "Write files straight into the target folder"
+       ],
+       "why": "A failed run never leaves partial files or a half-made project on disk. On any error the staging folder is removed.",
+       "cost": "Nothing appears until the whole project has rendered, and the staging folder has to sit beside the target so the final move stays on one file system.",
+       "source": "repo"
+      },
+      {
+       "decision": "Make ironveil add a three-way merge: what is on disk, what ironveil generated before, and what it generates now.",
+       "alternatives": [
+        "Overwrite the generated files",
+        "Refuse to touch existing files"
+       ],
+       "why": "Your edits and the new feature both survive when they do not overlap, so adding testing later gives the same project create --testing would have.",
+       "cost": "Overlapping edits are reported, never guessed: add stops, lists the files and writes nothing.",
+       "source": "repo"
+      },
+      {
+       "decision": "Generated projects have no runtime dependency on ironveil.",
+       "alternatives": [
+        "A framework package the app imports"
+       ],
+       "why": "You get a standard NestJS app that you own outright.",
+       "cost": "ironveil cannot push fixes into old projects, so later commands work from the ironveil.json manifest, and doctor reports what has drifted.",
+       "source": "repo"
+      },
+      {
+       "decision": "When an AI agent calls a tool that writes files, show a preview unless it asks again with confirm: true.",
+       "alternatives": [
+        "Write on the first call"
+       ],
+       "why": "An agent can misread a project. The preview gives it, and the person watching, the exact files and diff before anything changes. Writes also stay inside the project folder.",
+       "cost": "Every change takes two calls instead of one.",
+       "source": "repo"
+      }
+     ]
+    },
+    "memory": {
+     "dataModel": "Every generated project carries an ironveil.json manifest: the ironveil version, the enabled features, the package manager and the generated resources. Later commands find the project through it from any subfolder.",
+     "stateFlow": "generate and add plan their writes in memory as a change set first. --dry-run prints the diff, a dirty git tree stops the run unless --force is given, a file you changed is never overwritten, and only then is the change set applied.",
+     "source": "repo"
+    },
+    "metal": {
+     "infra": "Published on npm as an ES module CLI for Node 22 or newer. CI runs the Vitest unit suite, plus an end-to-end matrix that installs, lints, builds and boots real generated projects, with a health check and a clean shutdown.",
+     "performance": "I bundled the command into a single file for the next release. A cold install goes from 110 packages and 38 MB to 1 package and 16 MB.",
+     "source": "repo",
+     "hardestBug": {
+      "symptom": "Generated projects had no .gitignore, so .env, node_modules, dist and the Prisma client were not ignored. I found it while writing the AGENTS.md generator.",
+      "rootCause": "The base generator never wrote one, and a plain .gitignore inside a package is stripped by npm when the package is published.",
+      "fix": "The base generator now writes .gitignore from a .gitignore.template file that survives publishing, and AGENTS.md tells agents which files are ignored.",
+      "source": "repo"
+     }
+    },
+    "core": {
+     "outcomes": [
+      {
+       "claim": "Try it",
+       "value": "npx ironveil create my-api",
+       "source": "repo",
+       "evidence": "README, Installation. npm has version 0.2.0."
+      },
+      {
+       "claim": "Cold install, next release",
+       "value": "38 MB down to 16 MB, 110 packages down to 1",
+       "source": "repo",
+       "evidence": "Recorded in commit 9e0c43d, with a size budget in the tests."
+      },
+      {
+       "claim": "End-to-end test files",
+       "value": "20, each on real generated projects",
+       "source": "repo",
+       "evidence": "test/e2e at commit 4095f86."
+      }
+     ],
+     "retrospective": "The commands that change a project already planned their writes and showed a diff first. The MCP server reuses that: an agent gets the preview, and has to confirm before anything is written."
+    },
+    "code": [
+     {
+      "path": "src/generators/generate-project.ts",
+      "commit": "4095f86ad0395e4a3d7f5af0848feeed0b9c13d9",
+      "lang": "typescript",
+      "startLine": 174,
+      "endLine": 196,
+      "snippet": "    if (options.dryRun) {\n      await fs.remove(stagingDestination);\n      return result;\n    }\n\n    await fs.move(\n      stagingDestination,\n      destination,\n    );\n\n    return result;\n  } catch (error) {\n    try {\n      await fs.remove(stagingDestination);\n    } catch (cleanupError) {\n      console.error(\n        `Warning: Failed to clean up staging directory at ${stagingDestination}`,\n        cleanupError,\n      );\n    }\n\n    throw error;\n  }",
+      "why": "The atomic step: a dry run deletes the staging folder, a real run moves it into place in one go, and any error cleans it up, so a failed run leaves nothing behind."
+     },
+     {
+      "path": "src/adding/merge-text.ts",
+      "commit": "4095f86ad0395e4a3d7f5af0848feeed0b9c13d9",
+      "lang": "typescript",
+      "startLine": 26,
+      "endLine": 54,
+      "snippet": "export function mergeText(\n  ours: string,\n  base: string,\n  theirs: string,\n): TextMerge {\n  const lineBreak = ours.includes('\\r\\n') ? '\\r\\n' : '\\n';\n\n  const regions = diff3Merge(\n    ours.split(LINE_BREAK),\n    base.split(LINE_BREAK),\n    theirs.split(LINE_BREAK),\n    { excludeFalseConflicts: true },\n  );\n\n  const lines: string[] = [];\n  let conflicts = 0;\n\n  for (const region of regions) {\n    if (region.conflict !== undefined) {\n      conflicts += 1;\n    } else {\n      lines.push(...region.ok);\n    }\n  }\n\n  return conflicts > 0\n    ? { merged: false, conflicts }\n    : { merged: true, text: lines.join(lineBreak) };\n}",
+      "why": "The heart of ironveil add: a line-by-line three-way merge that keeps edits from both sides, and refuses to guess when they overlap."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "claude-companion",
+   "repo": null,
+   "title": "Claude Companion",
+   "oneLiner": "Shows what Claude Code is doing, and lets you approve its requests.",
+   "flagship": true,
+   "links": {
+    "live": null,
+    "repo": null
+   },
+   "media": [],
+   "selfReportedStack": [
+    {
+     "name": "Rust"
+    },
+    {
+     "name": "TypeScript"
+    },
+    {
+     "name": "React"
+    },
+    {
+     "name": "Tauri 2"
+    }
+   ],
+   "caseStudy": {
+    "interface": {
+     "summary": "A small window that stays on top of everything on Windows and shows what every Claude Code session is doing, whether it runs in Windows or in WSL. When Claude needs permission, you can allow or deny it from there instead of hunting for the right terminal. It shrinks down to a small tile on the taskbar, and a face called Ember shows the current state.",
+     "audience": "People who run Claude Code in the background, often in several sessions at once, while they work in other apps."
+    },
+    "logic": {
+     "architecture": {
+      "nodes": [
+       {
+        "id": "win",
+        "label": "Claude Code on Windows",
+        "layer": 0
+       },
+       {
+        "id": "wsl",
+        "label": "Claude Code in WSL",
+        "layer": 0
+       },
+       {
+        "id": "hooks",
+        "label": "Hooks and status line",
+        "layer": 1
+       },
+       {
+        "id": "server",
+        "label": "Local server in Rust",
+        "layer": 2
+       },
+       {
+        "id": "state",
+        "label": "Session state",
+        "layer": 3
+       },
+       {
+        "id": "ui",
+        "label": "React window",
+        "layer": 4
+       }
+      ],
+      "edges": [
+       {
+        "from": "win",
+        "to": "hooks",
+        "label": "events"
+       },
+       {
+        "from": "wsl",
+        "to": "hooks",
+        "label": "events"
+       },
+       {
+        "from": "hooks",
+        "to": "server",
+        "label": "HTTP on this PC only"
+       },
+       {
+        "from": "server",
+        "to": "state",
+        "label": "updates"
+       },
+       {
+        "from": "state",
+        "to": "ui",
+        "label": "live status"
+       },
+       {
+        "from": "ui",
+        "to": "server",
+        "label": "allow or deny"
+       }
+      ]
+     },
+     "decisions": [
+      {
+       "decision": "Listen for Claude Code’s own hooks instead of reading the terminal.",
+       "alternatives": [
+        "Read the text on the terminal screen"
+       ],
+       "why": "Hooks say exactly what happened, and they work the same from Windows and from WSL.",
+       "cost": "The app has to install hooks into the user’s settings, so it must add its own without touching the ones already there.",
+       "source": "repo"
+      },
+      {
+       "decision": "Hold an approval for up to 45 seconds, then hand it back to the terminal.",
+       "alternatives": [
+        "Wait until someone answers in the window"
+       ],
+       "why": "If you are away or the app has a problem, Claude Code asks in the terminal as it always does. The app can never block a session for good.",
+       "cost": "You have a limited time to answer from the window.",
+       "source": "repo"
+      },
+      {
+       "decision": "Accept connections from this PC only, with a token made for each install.",
+       "alternatives": [
+        "An open local port"
+       ],
+       "why": "Something that can approve commands must not be reachable by a web page or another machine. Requests that come from a browser are refused.",
+       "cost": "Each hook has to carry the token, so the hooks are rewritten when the app updates.",
+       "source": "repo"
+      },
+      {
+       "decision": "Label a number as an estimate when Claude Code has not reported it.",
+       "alternatives": [
+        "Show one number either way"
+       ],
+       "why": "Context and limits come from the status line when it is there. When it is not, the window says it is guessing.",
+       "cost": "The window sometimes has to show a less certain answer.",
+       "source": "repo"
+      }
+     ]
+    },
+    "memory": {
+     "dataModel": "Session state lives in memory, one entry per session, and a session can have several open approvals. The app keeps its settings and the install token in one config file.",
+     "stateFlow": "A session moves between working, waiting for you, and finished as hooks arrive. Late events from background work are ignored, so a finished session stays finished.",
+     "source": "repo"
+    },
+    "metal": {
+     "infra": "A Tauri 2 desktop app: Rust for the local server and session state, React for the window.",
+     "performance": "I have not measured its memory or CPU use yet.",
+     "source": "repo",
+     "hardestBug": {
+      "symptom": "Approvals disappeared after a few seconds, hid each other when two arrived together, and left sessions marked as waiting when they were not.",
+      "rootCause": "The tool that carries the request gave up after 5 seconds, long before the app did. The app also kept only one approval per session, and had no way to notice that you had already answered in the terminal.",
+      "fix": "The request is now held for the full 45 seconds. While it waits, the app sends a small “still working” reply every second. If that fails, the prompt was answered somewhere else, so the app lets it go. Several approvals can now wait side by side.",
+      "source": "repo"
+     }
+    },
+    "core": {
+     "outcomes": [
+      {
+       "claim": "Sessions it can follow",
+       "value": "Windows and WSL, side by side",
+       "source": "repo",
+       "evidence": "One local server receives both."
+      },
+      {
+       "claim": "Rust tests",
+       "value": "15, for the server and session state",
+       "source": "repo",
+       "evidence": "Counted in the private repo on 22 December 2026."
+      }
+     ],
+     "retrospective": "The window was the simple part. The difficult part is knowing that a prompt was already answered somewhere else, and letting go of it."
+    },
+    "code": []
+   }
+  },
+  {
+   "slug": "hub",
+   "repo": null,
+   "title": "hub",
+   "oneLiner": "One list for applications and tasks, the same on phone and laptop.",
+   "flagship": true,
+   "links": {
+    "live": null,
+    "repo": null
+   },
+   "media": [],
+   "selfReportedStack": [
+    {
+     "name": "TypeScript"
+    },
+    {
+     "name": "Next.js"
+    },
+    {
+     "name": "React"
+    },
+    {
+     "name": "PostgreSQL"
+    },
+    {
+     "name": "Supabase"
+    }
+   ],
+   "caseStudy": {
+    "interface": {
+     "summary": "hub is a personal app that keeps job applications, tasks, ideas and projects in one place, on my phone and my laptop. It reads job emails and suggests updates, sends reminders to both devices, and lets me approve each suggestion before anything changes.",
+     "audience": "Me. It is a private app with one user, and sign-in is limited to my account."
+    },
+    "logic": {
+     "architecture": {
+      "nodes": [
+       {
+        "id": "phone",
+        "label": "Phone app",
+        "layer": 0
+       },
+       {
+        "id": "laptop",
+        "label": "Laptop app",
+        "layer": 0
+       },
+       {
+        "id": "web",
+        "label": "Next.js app",
+        "layer": 1
+       },
+       {
+        "id": "gmail",
+        "label": "Gmail script",
+        "layer": 1
+       },
+       {
+        "id": "db",
+        "label": "Supabase Postgres",
+        "layer": 2
+       },
+       {
+        "id": "cron",
+        "label": "Timer in the database",
+        "layer": 3
+       },
+       {
+        "id": "push",
+        "label": "Web push",
+        "layer": 3
+       }
+      ],
+      "edges": [
+       {
+        "from": "phone",
+        "to": "web",
+        "label": "edits"
+       },
+       {
+        "from": "laptop",
+        "to": "web",
+        "label": "edits"
+       },
+       {
+        "from": "web",
+        "to": "db",
+        "label": "reads and writes"
+       },
+       {
+        "from": "gmail",
+        "to": "web",
+        "label": "suggestions"
+       },
+       {
+        "from": "db",
+        "to": "cron",
+        "label": "every five minutes"
+       },
+       {
+        "from": "web",
+        "to": "push",
+        "label": "reminders"
+       },
+       {
+        "from": "cron",
+        "to": "web",
+        "label": "calls the app"
+       }
+      ]
+     },
+     "decisions": [
+      {
+       "decision": "Treat a live event only as a signal to read the data again.",
+       "alternatives": [
+        "Apply the change carried inside the event"
+       ],
+       "why": "Events can be missed, repeated or arrive out of order. The database is always right, so each device asks it.",
+       "cost": "Each change costs one more read.",
+       "source": "repo"
+      },
+      {
+       "decision": "Claim a reminder in the database before sending it.",
+       "alternatives": [
+        "Send first, then record it"
+       ],
+       "why": "Two timers can fire at once. A unique key means only one of them wins the claim, so the same reminder is not sent twice.",
+       "cost": "If every device fails, the claim has to be deleted so the next run can try again.",
+       "source": "repo"
+      },
+      {
+       "decision": "Run the timer inside the database.",
+       "alternatives": [
+        "The scheduled jobs of the hosting plan"
+       ],
+       "why": "My hosting plan runs scheduled jobs once a day at most. The database calls the app every five minutes.",
+       "cost": "Part of the schedule lives outside the app’s code, so it has to be documented and checked.",
+       "source": "repo"
+      },
+      {
+       "decision": "Email can only suggest a change, and I approve it.",
+       "alternatives": [
+        "Update the list straight from the email"
+       ],
+       "why": "A misread email should never move an application by itself. A suggestion is refused if the item has changed since it was made.",
+       "cost": "I have to press a button.",
+       "source": "repo"
+      }
+     ]
+    },
+    "memory": {
+     "dataModel": "PostgreSQL holds everything. Each reminder has a unique key for the moment it is due. The text of emails is cleared after 30 days, and only the decision stays.",
+     "stateFlow": "An edit goes to the server, and the other device gets a signal and reads the new state. A suggestion from an email waits until I approve or refuse it.",
+     "source": "repo"
+    },
+    "metal": {
+     "infra": "A Next.js app on Vercel that installs on the phone like a native one, with Supabase for the database, sign-in and live signals.",
+     "performance": "In local checks, a change on one screen showed on the other in 0.8 to 1.4 seconds. I have not timed it on a phone network.",
+     "source": "repo",
+     "hardestBug": {
+      "symptom": "On a weak connection, a change from another device could wipe out what I was typing.",
+      "rootCause": "The app reloaded its data when the signal arrived. When that reload failed, Next.js fell back to loading the whole page again, and the text in the form was lost.",
+      "fix": "The app now checks that it can reach the server before it reloads anything, and tries again later if it cannot.",
+      "source": "repo"
+     }
+    },
+    "core": {
+     "outcomes": [
+      {
+       "claim": "Unit tests",
+       "value": "713, all passing",
+       "source": "measured",
+       "evidence": "Full Vitest run on my laptop, 22 December 2026."
+      },
+      {
+       "claim": "Reminders",
+       "value": "Checked every five minutes",
+       "source": "repo",
+       "evidence": "A timer in the database calls the app."
+      }
+     ],
+     "retrospective": "The same rule runs through all of it: a signal, an email or a timer can ask for a change, but the database decides what is true. That is what lets two devices and two timers run at once without a mess."
+    },
+    "code": []
+   }
+  }
+ ]
+}

@@ -1,0 +1,434 @@
+{
+  "version": 1,
+  "theme": {
+    "id": "flip-dot",
+    "scope": "page",
+    "backdrop": "none",
+    "traces": false,
+    "readout": null
+  },
+  "meta": {
+    "title": "Divy547, backend and LLM systems",
+    "description": "Divy547 builds backends that recover: a webhook delivery service, an API monitor, a NestJS CLI and tools around language models. Open to internships.",
+    "locale": "en"
+  },
+  "person": {
+    "name": "Divy547",
+    "role": "Backend and LLM systems developer",
+    "email": "divyakaskgupta@gmail.com"
+  },
+  "motion": {
+    "tier": "matched"
+  },
+  "cards": {
+    "style": "bar"
+  },
+  "tokens": {
+    "canvas": "#1A1410",
+    "panel": "#241C16",
+    "text": "#D8CBB9",
+    "textSecondary": "#AD9D8A",
+    "line": "#43362B",
+    "accent": "#E8794F",
+    "accentAlt": "#EBDFCE",
+    "scrim": "26,20,16"
+  },
+  "tokensLight": {
+    "canvas": "#F3EADC",
+    "panel": "#E9DCC9",
+    "text": "#33261D",
+    "textSecondary": "#6B5746",
+    "line": "#D2C0A8",
+    "accent": "#AD4117",
+    "accentAlt": "#2B1F17",
+    "scrim": "243,234,220"
+  },
+  "fonts": {
+    "display": {
+      "family": "Overpass",
+      "weights": [
+        800
+      ]
+    },
+    "body": {
+      "family": "Overpass",
+      "weights": [
+        400,
+        600
+      ]
+    },
+    "mono": {
+      "family": "Overpass Mono",
+      "weights": [
+        400
+      ]
+    }
+  },
+  "hero": {
+    "heightVh": 466,
+    "scene": {
+      "seed": 547
+    },
+    "bands": [
+      {
+        "id": "b1",
+        "range": [
+          0,
+          0.29
+        ],
+        "lines": [
+          "I build backends that recover."
+        ],
+        "sub": "I'm Divy Akash Gupta. I work on queues, workers and the systems around language models.",
+        "entrance": "rise",
+        "align": "left",
+        "ramp": null,
+        "depthLabel": "whole"
+      },
+      {
+        "id": "b2",
+        "range": [
+          0.33,
+          0.63
+        ],
+        "lines": [
+          "Something always breaks."
+        ],
+        "sub": "A receiver goes down. A worker dies halfway through a job. Redis comes back empty.",
+        "entrance": "rise",
+        "align": "right",
+        "ramp": null,
+        "depthLabel": "broken"
+      }
+    ],
+    "settle": {
+      "headline": "The work still arrives.",
+      "sub": "I save it before I say yes to it, so there is always something to rebuild from.",
+      "cta": {
+        "label": "See the projects",
+        "href": "#work"
+      }
+    },
+    "static": {
+      "headline": "I build backends that recover.",
+      "sub": "I'm Divy Akash Gupta. I work on queues, workers and the systems around language models.",
+      "cta": {
+        "label": "See the projects",
+        "href": "#work"
+      }
+    }
+  },
+  "sections": {
+    "work": {
+      "heading": "Five projects",
+      "body": [
+        "Point at one and the wall acts out what it does."
+      ]
+    },
+    "core": {
+      "heading": "Hi, I'm Divy547.",
+      "body": [
+        "I'm a third-year Computer Science student at ABES Engineering College in Ghaziabad. I like the part of a system that has to stay correct when something around it fails.",
+        "Lately that means language models too. I'm building Bot or Not, a chat game where you guess whether you're talking to a person or an AI. The model runs on my laptop's CPU, behind a gateway I wrote that checks keys and limits how fast each caller can ask. It isn't finished yet."
+      ],
+      "portraitAlt": "Portrait of Divy547, drawn in small orange, cream and brown discs"
+    },
+    "skills": {
+      "heading": "What I use, and where",
+      "note": "Read from each project's code. Point at a project and it pulls out its own shape.",
+      "source": "repo",
+      "style": "rows",
+      "groups": [
+        {
+          "name": "Languages",
+          "items": [
+            {
+              "name": "TypeScript",
+              "in": [
+                "eventforge",
+                "api-sentinel",
+                "ironveil",
+                "claude-companion",
+                "hub"
+              ]
+            },
+            {
+              "name": "Rust",
+              "in": [
+                "claude-companion"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Backend",
+          "items": [
+            {
+              "name": "NestJS",
+              "in": [
+                "eventforge"
+              ],
+              "makes": [
+                "ironveil"
+              ]
+            },
+            {
+              "name": "Express",
+              "in": [
+                "api-sentinel"
+              ]
+            },
+            {
+              "name": "BullMQ",
+              "in": [
+                "eventforge",
+                "api-sentinel"
+              ],
+              "makes": [
+                "ironveil"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Data",
+          "items": [
+            {
+              "name": "PostgreSQL",
+              "in": [
+                "eventforge",
+                "hub"
+              ],
+              "makes": [
+                "ironveil"
+              ]
+            },
+            {
+              "name": "MongoDB",
+              "in": [
+                "api-sentinel"
+              ]
+            },
+            {
+              "name": "Redis",
+              "in": [
+                "eventforge",
+                "api-sentinel"
+              ],
+              "makes": [
+                "ironveil"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Frontend",
+          "items": [
+            {
+              "name": "React",
+              "in": [
+                "eventforge",
+                "api-sentinel",
+                "claude-companion",
+                "hub"
+              ]
+            },
+            {
+              "name": "Next.js",
+              "in": [
+                "api-sentinel",
+                "hub"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Shipping",
+          "items": [
+            {
+              "name": "Docker",
+              "in": [
+                "eventforge",
+                "api-sentinel"
+              ],
+              "makes": [
+                "ironveil"
+              ]
+            },
+            {
+              "name": "GitHub Actions",
+              "in": [
+                "eventforge",
+                "api-sentinel",
+                "ironveil",
+                "claude-companion"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "experience": {
+      "heading": "Work for other people",
+      "items": [
+        {
+          "org": "SaaS platform (freelance)",
+          "role": "Backend developer",
+          "period": "Jun to Aug 2026",
+          "points": [
+            "Load tested a multi-tenant NestJS app with more than 10,000 simulated users in k6, then tuned the PostgreSQL queries, indexes and pagination.",
+            "Added Redis caching for analytics, sessions and tenant settings.",
+            "Moved reports, email and scheduled jobs onto BullMQ workers that retry and handle failed jobs."
+          ],
+          "source": "resume"
+        },
+        {
+          "org": "Multiplayer browser-game platform (freelance)",
+          "role": "Backend developer",
+          "period": "Aug to Sep 2026",
+          "points": [
+            "Built group chat over WebSockets in NestJS.",
+            "Shared messages between servers with Redis Pub/Sub, so players on different servers can talk to each other.",
+            "Handled heartbeats, dropped connections and reconnects."
+          ],
+          "source": "resume"
+        },
+        {
+          "org": "Kubeflow Pipelines",
+          "role": "Open source contributor",
+          "period": "Nov 2026",
+          "points": [
+            "Fixed whole-number inputs losing their float type, with a test so it stays fixed.",
+            "Added Python 3.12 support to the tests for the SDK's local runner."
+          ],
+          "source": "repo"
+        }
+      ]
+    },
+    "why": {
+      "heading": "Why hire me?",
+      "body": [
+        "Five reasons, and you can check each one."
+      ],
+      "reasons": [
+        {
+          "figure": "why-tests",
+          "heading": "I test the ways things break",
+          "body": "API Sentinel has 696 backend tests, run against a real MongoDB and Redis. Another 16 run in a browser, from sign-up to an API failing and recovering.",
+          "link": {
+            "label": "How API Sentinel works",
+            "href": "/work/api-sentinel/"
+          }
+        },
+        {
+          "figure": "why-measure",
+          "heading": "I measure first, then fix",
+          "body": "A load test showed EventForge falling behind during bursts. I changed how the worker drains its queue, and the same burst went from at least 5.4 seconds to 0.8.",
+          "link": {
+            "label": "How EventForge works",
+            "href": "/work/eventforge/"
+          }
+        },
+        {
+          "figure": "why-agents",
+          "heading": "I build for AI agents too",
+          "body": "Claude Companion holds an agent's request for up to 45 seconds while you decide. If you don't answer, it hands the request back to the terminal.",
+          "link": {
+            "label": "How Claude Companion works",
+            "href": "/work/claude-companion/"
+          }
+        },
+        {
+          "figure": "why-others",
+          "heading": "I can work in code I didn't write",
+          "body": "Kubeflow Pipelines merged 2 of my pull requests in November 2026. One fixed a bug in how the SDK passes numbers, with a test so it stays fixed.",
+          "link": {
+            "label": "See the pull requests",
+            "href": "https://github.com/kubeflow/pipelines/pulls?q=is%3Apr+author%3ADivy547+is%3Amerged"
+          }
+        }
+      ],
+      "tools": {
+        "heading": "I build with Claude Code",
+        "body": "I set up my own agents, skills and loops around it. Two hackathons in December 2026 are the proof: HackerRank Orchestrate and the Klymb Vibe Code Hackathon.",
+        "source": "repo",
+        "items": [
+          {
+            "name": "Agents",
+            "text": "6 of my own for HackerRank Orchestrate. One reviews the code, one writes cases to break it, and one studies the rows it got wrong."
+          },
+          {
+            "name": "Skills",
+            "text": "10 of my own for the same event, from reading the problem to preparing for the interview."
+          },
+          {
+            "name": "Loops",
+            "text": "Change one thing, score it, then keep it or undo it. My own scorer gave the final version 0.96 out of 1 on 11 samples I had kept aside."
+          },
+          {
+            "name": "Plugins",
+            "text": "I published a plugin with 5 skills that builds portfolios. It helped build this one.",
+            "link": {
+              "label": "See the plugin",
+              "href": "https://github.com/Divy547/portfolio-orchestrator"
+            }
+          }
+        ]
+      }
+    },
+    "contact": {
+      "heading": "I'm looking for an internship.",
+      "body": [
+        "Backend or AI infrastructure, remote or in Delhi NCR."
+      ],
+      "cta": {
+        "label": "Message me on LinkedIn",
+        "href": "https://www.linkedin.com/in/divyx/"
+      },
+      "address": "divyakaskgupta@gmail.com",
+      "actions": [
+        {
+          "kind": "copy",
+          "label": "Copy email",
+          "value": "divyakaskgupta@gmail.com",
+          "copiedLabel": "Copied"
+        },
+        {
+          "kind": "link",
+          "label": "Write in Gmail",
+          "href": "https://mail.google.com/mail/?view=cm&to=divyakaskgupta@gmail.com"
+        },
+        {
+          "kind": "link",
+          "label": "GitHub",
+          "href": "https://github.com/Divy547"
+        }
+      ],
+      "success": null
+    }
+  },
+  "footer": {
+    "line": "Built by Divy547 with Next.js and WebGL.",
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/Divy547"
+      },
+      {
+        "label": "LinkedIn",
+        "href": "https://www.linkedin.com/in/divyx/"
+      }
+    ]
+  },
+  "secret": {
+    "poke": "Poke Ember to play.",
+    "catch": "Move to catch the discs.",
+    "notify": "https://apisentinel-sdk0.onrender.com/api/public/ping",
+    "heading": "Hello, you seem to be someone special.",
+    "stop": "Stop playing",
+    "home": "Back to the site"
+  },
+  "resume": {
+    "label": "Download resume"
+  }
+}
