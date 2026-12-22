@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+.vercel/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.tmp-*
+*.bak
+.env*.local
+.design-check/
+# notes and source files for the build stay on my machine; only the media list is needed
+.portfolio/*
+!.portfolio/asset-manifest.json
