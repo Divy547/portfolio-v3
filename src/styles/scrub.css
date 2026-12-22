@@ -1,0 +1,106 @@
+/* Scroll-scrubbed hero. Pairs with src/components/ScrubHero.tsx and src/lib/gates.ts.
+   Rule: entrances are transform + opacity only, driven by the band's --k (0..1). var(--k,1) means
+   "finished" whenever JS is absent or gated, so no-JS and reduced motion always see final states. */
+
+.hero { position: relative; }
+.cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- static hero (still / css modes, and gated devices in video mode) ---------- */
+.hero-static { position: relative; min-height: 100svh; display: grid; align-items: end; overflow: hidden; }
+.hero-static-media { position: absolute; inset: 0; color: var(--line); }
+.hero-static-media picture, .hero-static-media svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-static-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(var(--scrim-rgb), .88) 0%, rgba(var(--scrim-rgb), .42) 48%, rgba(var(--scrim-rgb), .18) 100%); }
+.hero-static-copy { position: relative; z-index: 1; padding: 0 clamp(20px, 6vw, 96px) clamp(48px, 10vh, 120px); text-shadow: var(--tshadow); }
+.hero-static-copy h1 { font-size: clamp(2.4rem, 7.2vw, 5.6rem); max-width: 14ch; margin: 0 0 .4em; }
+.hero-static-copy .lede { max-width: 46ch; color: var(--text); }
+.hero-static-copy .btn { text-shadow: none; }
+.hero[data-mode="video"] .hero-static { display: none; }
+
+/* ---------- scrub stage ---------- */
+.hero-scrub { position: relative; height: var(--hero-h, 400vh); }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; color: var(--text); }
+.stage .poster, .stage .poster img, .stage .video { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage .poster img { object-fit: cover; }
+.video { object-fit: cover; opacity: 0; transform: translateZ(0); will-change: transform; transition: opacity .7s var(--ease-out); }
+.stage.video-ready .video { opacity: 1; }
+.stage.video-failed .video { display: none; }
+
+/* Legibility layer 1: the always-on base scrim */
+.scrim { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 120% 90% at 50% 45%, rgba(var(--scrim-rgb), 0) 35%, rgba(var(--scrim-rgb), .62) 100%); }
+
+/* Bands */
+.band { position: absolute; inset: 0; isolation: isolate; display: flex; flex-direction: column; justify-content: center; gap: .3em; padding: 72px clamp(24px, 6vw, 96px) 48px; text-shadow: var(--tshadow); pointer-events: none; --sx: 50%; --sa: .66; }
+.band.align-left { align-items: flex-start; --sx: 24%; }
+.band.align-right { align-items: flex-end; text-align: right; --sx: 76%; }
+.band.align-center { align-items: center; text-align: center; }
+.band .btn { pointer-events: auto; text-shadow: none; }
+/* Legibility layer 2: per-band scrim, rides the band opacity and deepens with --k. Dim, never flatten.
+   Tune --sa per band (0.62 quiet beats .. 0.72 the hook) against the band's WORST frame. */
+.band::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: calc(.25 + .75 * var(--k, 1));
+  background: radial-gradient(ellipse 46% 56% at var(--sx) 50%, rgba(var(--scrim-rgb), var(--sa)) 0%, rgba(var(--scrim-rgb), calc(var(--sa) * .66)) 46%, rgba(var(--scrim-rgb), 0) 76%); }
+.band-line { font-size: clamp(2rem, 4.8vw, 4.6rem); line-height: 1.04; margin: 0; max-width: 16ch; }
+.band-sub, .settle-sub { max-width: 44ch; font-size: clamp(1rem, 1.3vw, 1.2rem); color: var(--text); margin: .4em 0 0; }
+.js .band { opacity: 0; visibility: hidden; }
+html:not(.js) .band:not(.band-settle) { display: none; }
+html:not(.js) .hero-scrub { height: 100vh; }
+
+/* ---------- entrances (the echo principle: the words do what the footage does) ---------- */
+.split { display: inline; }
+[data-entrance] .w, [data-entrance] .c { display: inline-block; }
+
+/* rise: word by word, upward (the arrival) */
+[data-entrance="rise"] .w { --kc: clamp(0, (var(--k, 1) - var(--th, 0)) * 2.4, 1); opacity: var(--kc); transform: translateY(calc((1 - var(--kc)) * .6em)); }
+/* drift: words fall into place (the descent) */
+[data-entrance="drift"] .w { --kc: clamp(0, (var(--k, 1) - var(--th, 0)) * 2.8, 1); opacity: var(--kc); transform: translateY(calc((1 - var(--kc)) * -24px)); }
+/* scatter: characters gather from seeded offsets (particles assembling) */
+[data-entrance="scatter"] .c { --kc: clamp(0, (var(--k, 1) - var(--th, 0)) * 2.6, 1); opacity: var(--kc);
+  transform: translate(calc((1 - var(--kc)) * var(--jx, 0px)), calc((1 - var(--kc)) * var(--jy, 0px))) rotate(calc((1 - var(--kc)) * var(--jr, 0deg))); }
+/* punch: word pop with overshoot (an impact) */
+[data-entrance="punch"] .w { --kc: clamp(0, (var(--k, 1) - var(--th, 0)) * 3, 1); --ks: clamp(0, (var(--k, 1) - var(--th, 0) - .1) * 3.2, 1); opacity: var(--kc);
+  transform: scale(calc(.6 + .52 * var(--kc) - .12 * var(--ks))); }
+/* blur: soft copy (static blur, never animated) crossfades to sharp (the haze beat) */
+[data-entrance="blur"] .split { display: inline-grid; }
+[data-entrance="blur"] .soft, [data-entrance="blur"] .sharp { grid-area: 1 / 1; }
+[data-entrance="blur"] .soft { filter: blur(10px); opacity: calc(1 - var(--k, 1)); }
+[data-entrance="blur"] .sharp { opacity: var(--k, 1); }
+/* depth: approaches from depth (a forward push) */
+[data-entrance="depth"] .split { display: inline-block; opacity: var(--k, 1); transform: scale(calc(.82 + .18 * var(--k, 1))); }
+
+/* the settle: headline rises, then the subline, then the CTA */
+.band-settle .settle-sub { opacity: clamp(0, (var(--k, 1) - .66) * 4, 1); }
+.band-settle .settle-cta { margin-top: 1.2em; opacity: clamp(0, (var(--k, 1) - .78) * 5, 1); transform: translateY(calc((1 - clamp(0, (var(--k, 1) - .78) * 5, 1)) * 12px)); }
+
+/* ---------- the honest loading ring, and the fallback cue ---------- */
+.ring { position: absolute; right: 28px; bottom: 28px; width: 40px; height: 40px; color: var(--text-2); transition: opacity .5s var(--ease-out); }
+.ring circle { stroke-dashoffset: var(--ld, 126); transform: rotate(-90deg); transform-origin: 24px 24px; }
+.video-ready .ring { opacity: 0; }
+.chevron { display: none; }
+.video-failed .ring { display: none; }
+.video-failed .chevron { display: block; position: absolute; left: 50%; bottom: 28px; width: 14px; height: 14px; border-right: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2); transform: translateX(-50%) rotate(45deg); }
+@media (max-height: 560px) { .ring, .chevron { display: none !important; } }
+
+/* ---------- procedural (WebGL) hero ----------
+   Phones run the live scene at a lower quality tier (nothing to download), so the video gates above do
+   not apply. The static hero shows for reduced motion (here, no JS needed) and when JS forces it
+   (no WebGL, Save-Data, lost context, too slow at the lowest tier). */
+.hero[data-mode="procedural"] .hero-static { display: none; }
+.hero[data-mode="procedural"][data-force-static="true"] .hero-static { display: grid; }
+.hero[data-mode="procedural"][data-force-static="true"] .hero-scrub { display: none; }
+/* Band one is visible in the server HTML (no wait for hydration): the headline is the first thing painted. */
+.hero[data-mode="procedural"] .band[data-first] { opacity: 1; visibility: visible; }
+.hero[data-mode="procedural"] .band-settle { justify-content: flex-start; padding-top: clamp(88px, 17vh, 200px); }
+.scene-slot { position: absolute; inset: 0; opacity: 0; transition: opacity .9s var(--ease-out); }
+.scene-slot > div, .scene-slot canvas { width: 100% !important; height: 100% !important; display: block; }
+.stage.scene-ready .scene-slot { opacity: 1; }
+.stage .poster-css { position: absolute; inset: 0; color: var(--line); }
+@media (prefers-reduced-motion: reduce) {
+  .hero[data-mode="procedural"] .hero-static { display: grid; }
+  .hero[data-mode="procedural"] .hero-scrub { display: none; }
+}
+
+/* ---------- the five static-hero gates for VIDEO heroes (MUST match src/lib/gates.ts character for character) ---------- */
+@media (max-width: 720px), (orientation: portrait) and (max-width: 1024px), (orientation: portrait) and (pointer: coarse), (orientation: landscape) and (pointer: coarse) and (max-height: 560px), (prefers-reduced-motion: reduce) {
+  .hero[data-mode="video"] .hero-static { display: grid; }
+  .hero[data-mode="video"] .hero-scrub { display: none; }
+}

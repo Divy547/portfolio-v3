@@ -1,0 +1,23 @@
+/* Skills: a dial the wall draws, with the names round it and the projects beside it. */
+.skills header { width: fit-content; }
+.skills header p { margin: .7em 0 0; color: var(--text-2); }
+.skills ul { list-style: none; margin: 0; padding: 0; }
+.skills button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-2); cursor: pointer; transition: color .15s; }
+.skills button[data-on] { color: var(--text); }
+.skills button:hover, .skills button[aria-pressed=true] { color: var(--accent); }
+.shapes { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 40px; align-items: center; min-height: 0; height: 640px; margin-top: 28px; }
+.shapes-side button { min-height: 48px; font-size: clamp(1.6rem, 2.8vw, 2.5rem); font-weight: 800; letter-spacing: -.025em; line-height: 1.1; text-align: left; }
+.shapes-side p { margin: 26px 0 0; width: fit-content; max-width: 34ch; min-height: 4.8em; }
+.shapes-side p b { display: block; color: var(--accent); }
+.dial { container-type: size; height: 100%; position: relative; }
+.dial-pic { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(100cqh - 116px, 100cqw - 326px); aspect-ratio: 1; }
+.dial-pic .wall-still { position: absolute; inset: 0; }
+.dial li { --r: calc(min(100cqh - 116px, 100cqw - 326px) / 2 + 30px); position: absolute; left: calc(50% + var(--x) * var(--r)); top: calc(50% + var(--y) * var(--r)); translate: calc(-50% + var(--x) * 50%) calc(-50% + var(--y) * 50%); }
+.dial li button { min-height: 30px; white-space: nowrap; font-size: 1.15rem; line-height: 1.2; }
+@media (min-width: 900px) and (min-height: 600px) { .one-screen .shapes { height: auto; margin-top: 0; } }
+@media (max-width: 899.98px) {
+  .shapes { grid-template-columns: minmax(0, 1fr); height: auto; gap: 26px; }
+  .shapes-side ul { display: flex; flex-wrap: wrap; gap: 0 24px; } .shapes-side button { font-size: 1.35rem; min-height: 44px; } .shapes-side p { margin-top: 12px; }
+  .dial { container-type: normal; height: auto; } .dial-pic { position: relative; left: 0; top: 0; translate: none; width: min(100%, 340px); margin-inline: auto; }
+  .dial ul { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 14px; margin-top: 22px; } .dial li { position: static; translate: none; } .dial li button { min-height: 44px; font-size: 1rem; }
+}
