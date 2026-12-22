@@ -6,10 +6,14 @@
 
 ### [divy547.vercel.app](https://divy547.vercel.app)
 
+**Made with [portfolio-orchestrator](https://github.com/Divy547/portfolio-orchestrator), my skill set for coding agents, and Claude Opus 5.6.**<br>
+If you like this site, please [give the skill a star ⭐](https://github.com/Divy547/portfolio-orchestrator)
+
 ![Next.js 15](https://img.shields.io/badge/Next.js_15-1A1410?logo=nextdotjs&logoColor=F5EBDD)
 ![React 19](https://img.shields.io/badge/React_19-1A1410?logo=react&logoColor=E8794F)
 ![TypeScript](https://img.shields.io/badge/TypeScript-1A1410?logo=typescript&logoColor=E8794F)
 ![WebGL](https://img.shields.io/badge/WebGL-1A1410?logo=webgl&logoColor=F5EBDD)
+![Claude Opus 5.6](https://img.shields.io/badge/Claude_Opus_5.6-E8794F?logo=claude&logoColor=1A1410)
 [![Built with portfolio-orchestrator](https://img.shields.io/badge/Built_with-portfolio--orchestrator-E8794F)](https://github.com/Divy547/portfolio-orchestrator)
 
 <a href="https://divy547.vercel.app"><img src="docs/opening.gif" width="800" alt="Scrolling the opening: the name DIVY breaks into pieces, then a repair line crosses it and brings it back as DIVY 547"></a>
@@ -44,7 +48,7 @@
 
 ## Built with portfolio-orchestrator
 
-I made this site with **[portfolio-orchestrator](https://github.com/Divy547/portfolio-orchestrator)**, my own open-source skill set for Claude Code. It takes a portfolio from the first questions to a tested site, and stops for approval on the design and on the finished result.
+I made this site with **[portfolio-orchestrator](https://github.com/Divy547/portfolio-orchestrator)**, my own open-source skill set, running on Claude Opus 5.6 in Claude Code. It takes a portfolio from the first questions to a tested site, and stops for approval on the design and on the finished result.
 
 For this site it ran the questions, the case studies, the GitHub data, the build and the tests. The flip-disc wall is a new theme made for this portfolio. To build your own portfolio, start with the skill:
 
