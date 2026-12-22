@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-22T09:34:45.365Z",
+  "heroMode": "procedural",
+  "provenance": "procedural",
+  "hero": {
+    "video": [],
+    "poster": {
+      "base": "/media/hero/poster",
+      "widths": [
+        640,
+        960,
+        1280,
+        1920
+      ],
+      "formats": [
+        "avif",
+        "webp",
+        "jpg"
+      ],
+      "width": 1920,
+      "height": 1080
+    },
+    "ending": {
+      "base": "/media/hero/ending",
+      "widths": [
+        640,
+        960,
+        1280,
+        1920
+      ],
+      "formats": [
+        "avif",
+        "webp",
+        "jpg"
+      ],
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "portrait": {
+    "status": "drawn"
+  },
+  "images": [],
+  "videos": [],
+  "files": {
+    "public/media/hero/ending-1280.avif": {
+      "sha256": "57b7045c248589c69961852ef2f9d28b2ccfe01d2a6e3099e9746635d70e3057",
+      "bytes": 13014
+    },
+    "public/media/hero/ending-1280.jpg": {
+      "sha256": "5a991e049678eecaba38ec02c4adfd1d1f55b09ff37e4312f64fdca0b43fdf51",
+      "bytes": 122476
+    },
+    "public/media/hero/ending-1280.webp": {
+      "sha256": "22fca0e01c227abe392989780adb5255d010bafc307edb38b95db1581db18d22",
+      "bytes": 51776
+    },
+    "public/media/hero/ending-1920.avif": {
+      "sha256": "059ed5ca2fa24b12a572d102b22d59067162b889a6877492b263ed0f209ffa82",
+      "bytes": 11457
+    },
+    "public/media/hero/ending-1920.jpg": {
+      "sha256": "d314ba0148b180f5539fded1db967eaea0d9c845facebf393897154d4edfc53e",
+      "bytes": 254735
+    },
+    "public/media/hero/ending-1920.webp": {
+      "sha256": "abc6c8469cfc26f44193b8425d43cdc78ab1785e47bf403957162a9acefda91f",
+      "bytes": 176740
+    },
+    "public/media/hero/ending-640.avif": {
+      "sha256": "f9969b390dea8ba9b64cc3106427ba3b02912a9e755555e7e0476152006a7b7b",
+      "bytes": 4756
+    },
+    "public/media/hero/ending-640.jpg": {
+      "sha256": "7c14b302b90e98e23998fda151f791d166e3d93b787be997ad09602f94968e33",
+      "bytes": 31027
+    },
+    "public/media/hero/ending-640.webp": {
+      "sha256": "05fb7595c9699d16a51511461d4d14bd2e66992afde9904c4b0a7df5031b9fd3",
+      "bytes": 12454
+    },
+    "public/media/hero/ending-960.avif": {
+      "sha256": "76ae6c6cfef9fa7663f148da559eff498e247f94042316318268ba59a296283c",
+      "bytes": 5605
+    },
+    "public/media/hero/ending-960.jpg": {
+      "sha256": "76d6a5581e352da31b09015a1e3f04c5007e792d254a5daee84c89c53c5b74e7",
+      "bytes": 60242
+    },
+    "public/media/hero/ending-960.webp": {
+      "sha256": "890cb867d7237d2ff6afad75d91356f305c6d60aa67c96cf0499d88ca26834fe",
+      "bytes": 48476
+    },
+    "public/media/hero/poster-1280.avif": {
+      "sha256": "e0b8f2a3c57edc82f83d2b283c6b3a7630a98af0feef1e8875f9bad904fe48c0",
+      "bytes": 10325
+    },
+    "public/media/hero/poster-1280.jpg": {
+      "sha256": "bb8ffb8e024fc14bcea95a895bdeea8f0522e2c21233b69dca885bf87e56cfb4",
+      "bytes": 104218
+    },
+    "public/media/hero/poster-1280.webp": {
+      "sha256": "088a0e2234d7e5ae71531844bbe7ce8202af933dcbc9edda773195de69ff1ddd",
+      "bytes": 46972
+    },
+    "public/media/hero/poster-1920.avif": {
+      "sha256": "711d6325e5b5fb43e6feac2ee15fc914674edc758f823bdc5478423f3f439db5",
+      "bytes": 7886
+    },
+    "public/media/hero/poster-1920.jpg": {
+      "sha256": "75858bafa45e175b01c7fc08e6697659691031b30ec2411908822cfb77439e1d",
+      "bytes": 224692
+    },
+    "public/media/hero/poster-1920.webp": {
+      "sha256": "b03e7d46a631b8e64774f70ee2acb43a38a7cdcef1e3cc1ef736963ad75713c3",
+      "bytes": 154344
+    },
+    "public/media/hero/poster-640.avif": {
+      "sha256": "e80816d343844a365729791165c6bddf593a26cdf686b8408640c336c374faa0",
+      "bytes": 3626
+    },
+    "public/media/hero/poster-640.jpg": {
+      "sha256": "4264b3b2f80911985123349b2d0e90d6035c6de751eadb3da4e288fb0c5ce7f4",
+      "bytes": 22264
+    },
+    "public/media/hero/poster-640.webp": {
+      "sha256": "a965cf63d3846bfc2bc85234d2dae6411ef27fc0204c26f87902e4bf196f99b1",
+      "bytes": 9240
+    },
+    "public/media/hero/poster-960.avif": {
+      "sha256": "d1dd43d8a39c0161818efce3549dfe2645b68d6168119e9f01405fc16e946a70",
+      "bytes": 4048
+    },
+    "public/media/hero/poster-960.jpg": {
+      "sha256": "e7490d0fe25317dff8de5fd6846b0ab869e3110d4262d40536df656e8fa85078",
+      "bytes": 46751
+    },
+    "public/media/hero/poster-960.webp": {
+      "sha256": "b23689db184a282e8d5a5fb372c426473312d65e63e71f8b49c1f88736125e31",
+      "bytes": 43818
+    }
+  }
+}
